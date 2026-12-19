@@ -2,11 +2,15 @@ import { t } from './i18n.js';
 const KEY = 'obs-overlay-pad-v1'; // ключ хранилища, НЕ версия приложения (не менять — потеряются настройки)
 export function defaultCell(i) {
   return { label: t('defaults.cellLabel', { n: i + 1 }), color: '#2b3a55', type: 'overlay', source: '', mode: 'timer', duration: 8,
-    timecode: false, image: true, startGameTimer: false, counterTemplate: t('defaults.counterTemplate'), counterValue: 1 };
+    timecode: false, image: true, startGameTimer: false, trigger: '', counterTemplate: t('defaults.counterTemplate'), counterValue: 1 };
 }
 // Пресеты (v3): поля из PKEYS живут в каждом пресете, остальное — общее.
 // Код читает S.cells / S.grid / ... как раньше: это геттеры/сеттеры на активный пресет (в JSON не попадают).
-export const PKEYS = ['cells', 'grid', 'overlaysScene', 'gameTimer', 'match', 'sceneButtons', 'mic', 'obs', 'replay', 'shot'];
+export const PKEYS = ['cells', 'grid', 'overlaysScene', 'gameTimer', 'match', 'sceneButtons', 'mic', 'obs', 'replay', 'shot', 'streamMaster'];
+export function defaultStreamMasterUrl(obsHost) {
+  const h = String(obsHost || '').trim();
+  return `ws://${h || 'localhost'}:1880/ws/pad`;
+}
 const defObs = () => ({ host: location.hostname || '192.168.1.50', port: 4455, password: '' });
 export function defaultPreset(name, id) {
   return {
@@ -20,6 +24,7 @@ export function defaultPreset(name, id) {
     obs: defObs(), // подключение: у каждого пресета своё (пресет = машина/сеть)
     replay: { mediaSource: '', seconds: 30 }, // seconds: сколько последних секунд показывает «Показать повтор» (0–30)
     shot: { source: '', folder: 'E:\\images' }, // эксперимент: скриншот источника в папку на машине с OBS (папку приложение не создаёт)
+    streamMaster: { url: '', dictionary: null }, // WebSocket /ws/pad: URL и сохранённый словарь триггеров
     cells: Array.from({ length: 12 }, (_, i) => defaultCell(i)),
   };
 }
@@ -33,7 +38,9 @@ export function defaultState() {
 }
 export function normalizePreset(p) {
   const d = defaultPreset(p && p.name, p && p.id); p = Object.assign(d, p || {});
-  for (const k of ['grid', 'gameTimer', 'match', 'mic', 'obs', 'replay', 'shot']) p[k] = Object.assign(defaultPreset()[k], p[k]);
+  for (const k of ['grid', 'gameTimer', 'match', 'mic', 'obs', 'replay', 'shot', 'streamMaster']) p[k] = Object.assign(defaultPreset()[k], p[k]);
+  p.streamMaster.url = String(p.streamMaster.url || '').trim();
+  if (!p.streamMaster.dictionary || !Array.isArray(p.streamMaster.dictionary.triggers)) p.streamMaster.dictionary = null;
   p.match.value = +p.match.value || 0; if (!Array.isArray(p.sceneButtons)) p.sceneButtons = [];
   delete p.images; p.name = String(p.name || '').trim() || t('defaults.presetName'); p.id = String(p.id);
   resizeCells(p);
@@ -90,7 +97,7 @@ export function parseBackup(text) {
   for (const preset of presets) {
     if (!object(preset)) invalid();
     if (!Array.isArray(preset.cells) || !preset.cells.every(object)) invalid();
-    for (const key of ['grid', 'gameTimer', 'match', 'mic', 'obs', 'replay', 'shot']) if (key in preset && !object(preset[key])) invalid();
+    for (const key of ['grid', 'gameTimer', 'match', 'mic', 'obs', 'replay', 'shot', 'streamMaster']) if (key in preset && !object(preset[key])) invalid();
     if ('sceneButtons' in preset && !Array.isArray(preset.sceneButtons)) invalid();
     if ('images' in preset && !object(preset.images)) invalid();
   }

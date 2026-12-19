@@ -7,7 +7,7 @@
 <div id="v-main" class="view">
   <header class="mainhdr">
     <div class="stat">
-      <span id="conn" class="conn">OBS …</span>
+      <span id="conn" class="conn">OBS …</span><span id="smConn" class="smconn disconnected"></span>
       <span id="live" class="live"></span><span id="rec" class="rec">○ REC</span><span id="buf" class="buf" role="button"></span><span id="health" class="health" role="button" title=""><i></i></span><span id="elapsed"></span>
       <span id="preset" class="preset"></span><span id="gtimer" class="gtimer"></span>
     </div>
@@ -24,12 +24,12 @@
 </div>
 <div id="v-settings" class="view page-scroll" hidden>
   <header><a class="btn" href="#main" data-i18n="nav.back"></a><h2 data-i18n="settings.title"></h2><span class="sp"></span>
-    <button id="btnRescan" data-i18n="settings.rescan"></button></header>
+    <button id="btnSyncSm" data-i18n="settings.sm.sync"></button><button id="btnRescan" data-i18n="settings.rescan"></button></header>
   <div id="g0"></div>
 
   <section class="box"><h3 data-i18n="settings.cells.title"></h3>
     <p class="hint" data-i18n="settings.cells.hint"></p>
-    <div class="tblwrap"><table><thead><tr><th data-i18n="th.num"></th><th data-i18n="th.label"></th><th data-i18n="th.color"></th><th data-i18n="th.type"></th><th data-i18n="th.source"></th><th data-i18n="th.mode"></th><th data-i18n="th.duration"></th><th data-i18n="th.timecode"></th><th data-i18n="th.image"></th></tr></thead><tbody></tbody></table></div>
+    <div class="tblwrap"><table><thead><tr><th data-i18n="th.num"></th><th data-i18n="th.label"></th><th data-i18n="th.color"></th><th data-i18n="th.type"></th><th data-i18n="th.source"></th><th data-i18n="th.mode"></th><th data-i18n="th.duration"></th><th data-i18n="th.timecode"></th><th data-i18n="th.image"></th><th data-i18n="th.trigger"></th></tr></thead><tbody></tbody></table></div>
   </section>
   <div id="g"></div>
   <section class="box"><h3 data-i18n="settings.backup.title"></h3>

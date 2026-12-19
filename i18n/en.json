@@ -172,5 +172,19 @@
   "settings.exp.shotBtn": "📷 Screenshot (experimental)",
   "err.noShotSource": "Set the screenshot source: Settings → Experimental",
   "err.noShotFolder": "Set the save folder: Settings → Experimental",
-  "toast.shotSaved": "Screenshot saved: {file}"
+  "toast.shotSaved": "Screenshot saved: {file}",
+  "hdr.smConnected": "StreamMaster ✓",
+  "hdr.smDisconnected": "StreamMaster disconnected",
+  "settings.sm.sync": "Sync StreamMaster",
+  "settings.sm.title": "StreamMaster (triggers)",
+  "settings.sm.url": "WebSocket URL",
+  "settings.sm.urlHint": "Defaults to the OBS host, port 1880 and path /ws/pad: {url}",
+  "settings.sm.dictTitle": "Trigger dictionary",
+  "settings.sm.dictVersion": "version {v}",
+  "settings.sm.dictEmpty": "Dictionary not synced yet. Press \"Sync StreamMaster\" at the top of the page.",
+  "th.trigger": "Trigger",
+  "settings.cells.triggerManual": "— manual —",
+  "settings.cells.triggerUnknown": "not in dictionary",
+  "toast.smSynced": "StreamMaster: {n} triggers synced",
+  "toast.smSyncFail": "StreamMaster: sync failed ({msg})"
 }

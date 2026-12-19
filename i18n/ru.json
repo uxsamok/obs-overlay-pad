@@ -172,5 +172,19 @@
   "settings.exp.shotBtn": "📷 Скриншот (эксперимент)",
   "err.noShotSource": "Укажите источник скриншота: Настройки → Экспериментальное",
   "err.noShotFolder": "Укажите папку: Настройки → Экспериментальное",
-  "toast.shotSaved": "Скриншот сохранён: {file}"
+  "toast.shotSaved": "Скриншот сохранён: {file}",
+  "hdr.smConnected": "StreamMaster ✓",
+  "hdr.smDisconnected": "StreamMaster не подключён",
+  "settings.sm.sync": "Синхронизировать StreamMaster",
+  "settings.sm.title": "StreamMaster (триггеры)",
+  "settings.sm.url": "Адрес WebSocket",
+  "settings.sm.urlHint": "По умолчанию берётся хост OBS, порт 1880 и путь /ws/pad: {url}",
+  "settings.sm.dictTitle": "Словарь триггеров",
+  "settings.sm.dictVersion": "версия {v}",
+  "settings.sm.dictEmpty": "Словарь ещё не загружен. Нажмите «Синхронизировать StreamMaster» вверху страницы.",
+  "th.trigger": "Триггер",
+  "settings.cells.triggerManual": "— вручную —",
+  "settings.cells.triggerUnknown": "нет в словаре",
+  "toast.smSynced": "StreamMaster: загружено триггеров — {n}",
+  "toast.smSyncFail": "StreamMaster: не удалось синхронизировать ({msg})"
 }

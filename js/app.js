@@ -1,9 +1,10 @@
 import { ObsClient } from './obs.js';
+import { StreamMasterClient } from './streammaster.js';
 import { Actions } from './actions.js';
 import { openColorPicker } from './colorpicker.js';
 import { initI18n, setLang, getLang, languages, t, applyI18n } from './i18n.js';
 import { images, loadImages, putImage, deleteImage, imgKey } from './imgcache.js';
-import { load, save, normalize, resizeCells, defaultState, defaultPreset, normalizePreset, curPreset, parseBackup } from './store.js';
+import { load, save, normalize, resizeCells, defaultState, defaultPreset, normalizePreset, curPreset, parseBackup, defaultStreamMasterUrl } from './store.js';
 
 await initI18n(); // язык — до загрузки состояния (тексты по умолчанию берутся из перевода)
 let S = load();
@@ -13,6 +14,8 @@ for (const [k, v] of [...images]) if (!k.includes('|')) { for (const p of S.pres
 const img = (name) => images.get(imgKey(S.activePreset, name));
 let connKey = '';
 const obs = new ObsClient();
+const sm = new StreamMasterClient();
+let smConnUrl = '';
 const act = new Actions(obs, () => S);
 const $ = (q, r = document) => r.querySelector(q);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -161,6 +164,7 @@ function renderPresetName() { $('#preset').textContent = S.presets.length > 1 ? 
 function applyPreset() {
   setMic(null);
   if (JSON.stringify(S.obs) !== connKey) connect(); // у пресета своё подключение
+  if (effectiveSmUrl() !== smConnUrl) connectStreamMaster();
   clearActive(); replayOn = false; setPlayBtn(); refreshReplayBtn(); persist();
   renderMatch(); renderPresetName(); refreshMic(); pushMatch(); renderGrid(); syncActive();
   if (location.hash === '#settings') renderSettings();
@@ -222,6 +226,30 @@ $('#healthClose').onclick = () => $('#healthDlg').close();
 setInterval(pollHealth, 5000);
 function connect() { setMic(null); connKey = JSON.stringify(S.obs); obs.connect(S.obs.host, S.obs.port, S.obs.password); }
 
+// ---------- StreamMaster (/ws/pad) ----------
+function effectiveSmUrl() {
+  return (S.streamMaster?.url || '').trim() || defaultStreamMasterUrl(S.obs?.host);
+}
+function renderSmStatus(st = sm.status) {
+  const el = $('#smConn'); if (!el) return;
+  const connected = st === 'connected';
+  el.className = 'smconn ' + (st || 'disconnected');
+  el.textContent = t(connected ? 'hdr.smConnected' : 'hdr.smDisconnected');
+}
+function connectStreamMaster() {
+  const url = effectiveSmUrl();
+  smConnUrl = url;
+  renderSmStatus(sm.status);
+  if (url) sm.connect(url); else sm.disconnect();
+}
+sm.addEventListener('status', (e) => renderSmStatus(e.detail.status));
+sm.addEventListener('trigger', (e) => {
+  const id = e.detail?.id; if (!id) return;
+  S.cells.forEach((c, i) => {
+    if (c.trigger === id && c.type !== 'counter') activateCellFromTrigger(i);
+  });
+});
+
 // ---------- Таймкоды ----------
 // Отсчёт — от старта трансляции в OBS (outputDuration из GetStreamStatus): 00:00 записи на YouTube
 // = начало приёма потока (при включённом автостарте). Время записи (REC) не используется.
@@ -254,6 +282,27 @@ async function press(i, e) {
     } else {
       if (!c.source) throw new Error(t('err.cellNoSource', { n: i + 1 }));
       if (active.has(i)) return stopCell(i);
+      await act.show(c.source); startActive(i, c.source);
+    }
+    if (c.timecode) addMark(c.label);
+    if (c.startGameTimer) startGameTimer();
+  } catch (err) { toast(err.message, true); }
+}
+// Активация ячейки по триггеру StreamMaster: всегда включает оверлей/повтор (не выключает, если уже активна),
+// для режима timer — перезапускает таймер автоскрытия.
+async function activateCellFromTrigger(i) {
+  if (!obs.identified) return;
+  const c = S.cells[i]; if (!c || c.type === 'counter') return;
+  try {
+    const cellEl = $(`.cell[data-i="${i}"]`);
+    if (cellEl) { cellEl.classList.add('flash'); setTimeout(() => cellEl.classList.remove('flash'), 150); }
+    if (c.type === 'replay') {
+      if (!S.replay.mediaSource) return;
+      if (active.has(i)) { clearTimeout(active.get(i).timer); active.delete(i); }
+      await playReplay(); startActive(i, S.replay.mediaSource);
+    } else {
+      if (!c.source) return;
+      if (active.has(i)) { clearTimeout(active.get(i).timer); active.delete(i); }
       await act.show(c.source); startActive(i, c.source);
     }
     if (c.timecode) addMark(c.label);
@@ -469,6 +518,13 @@ function renderSettings() {
       <label>${t('settings.obs.host')} <input data-g="obs.host" value="${esc(S.obs.host)}"></label>
       <label>${t('settings.obs.port')} <input data-g="obs.port" type="number" value="${S.obs.port}"></label>
       <label>${t('settings.obs.password')} <span class="pwdw"><input data-g="obs.password" type="password" autocomplete="off" value="${esc(S.obs.password)}"><button type="button" class="pwdeye" data-pwdeye aria-label="${t('settings.obs.showPwd')}" title="${t('settings.obs.showPwd')}">👁</button></span></label></div>`) +
+    box(t('settings.sm.title'), `<div class="gset">
+      <label>${t('settings.sm.url')} <input data-g="streamMaster.url" value="${esc(S.streamMaster.url)}" placeholder="${esc(defaultStreamMasterUrl(S.obs.host))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>
+      <p class="hint">${esc(t('settings.sm.urlHint', { url: defaultStreamMasterUrl(S.obs.host) }))}</p>
+      <div class="smdict-title">${t('settings.sm.dictTitle')}${S.streamMaster.dictionary?.version ? `<span class="smdict-ver">${esc(t('settings.sm.dictVersion', { v: S.streamMaster.dictionary.version }))}</span>` : ''}</div>
+      ${S.streamMaster.dictionary?.triggers?.length
+        ? `<ul class="smdict">${S.streamMaster.dictionary.triggers.map((tr) => `<li><strong>${esc(tr.label || tr.id)}</strong><span>${esc(tr.description || tr.id)}</span></li>`).join('')}</ul>`
+        : `<p class="hint">${t('settings.sm.dictEmpty')}</p>`}`) +
     box(t('settings.grid.title'), `<div class="gset">
       <label>${t('settings.grid.cols')} <input data-g="grid.cols" type="number" min="1" max="12" value="${S.grid.cols}"></label>
       <label>${t('settings.grid.rows')} <input data-g="grid.rows" type="number" min="1" max="12" value="${S.grid.rows}"></label>
@@ -497,7 +553,19 @@ function renderSettings() {
     <td>${c.type === 'counter' ? `<input data-k="counterTemplate" value="${esc(c.counterTemplate)}" title="${t('settings.cells.templateTitle')}"> № <input data-k="counterValue" type="number" value="${esc(c.counterValue)}">` : sel('mode', modeOpts(), c.mode)}</td>
     <td>${c.type === 'counter' ? '' : `<input data-k="duration" type="number" min="0.5" step="0.5" value="${c.duration}">`}</td>
     <td><input data-k="timecode" type="checkbox"${c.timecode ? ' checked' : ''}></td>
-    <td>${c.type === 'counter' || c.type === 'replay' ? '' : `<input data-k="image" type="checkbox"${c.image ? ' checked' : ''} title="${esc(t('settings.cells.imageTitle'))}">`}</td></tr>`).join('');
+    <td>${c.type === 'counter' || c.type === 'replay' ? '' : `<input data-k="image" type="checkbox"${c.image ? ' checked' : ''} title="${esc(t('settings.cells.imageTitle'))}">`}</td>
+    <td>${c.type === 'counter' ? '' : renderTriggerSelect(c.trigger)}</td></tr>`).join('');
+}
+function renderTriggerSelect(val) {
+  const cur = String(val || '');
+  const list = S.streamMaster?.dictionary?.triggers || [];
+  const known = list.some((tr) => tr.id === cur);
+  const opts = [
+    `<option value="">${esc(t('settings.cells.triggerManual'))}</option>`,
+    ...list.map((tr) => `<option value="${esc(tr.id)}"${tr.id === cur ? ' selected' : ''}>${esc(tr.label || tr.id)}</option>`),
+    ...(cur && !known ? [`<option value="${esc(cur)}" selected>${esc(cur)} (${esc(t('settings.cells.triggerUnknown'))})</option>`] : []),
+  ];
+  return `<select data-k="trigger">${opts.join('')}</select>`;
 }
 // Выбор источника: поле ввода + собственный список подсказок (не <datalist>: в нём браузер
 // уводит фокус из поля). Набор текста сужает список, фокус всегда остаётся в поле.
@@ -560,7 +628,8 @@ $('#v-settings').addEventListener('change', (e) => {
     if (el.dataset.g === 'replay.seconds') val = Math.min(30, Math.max(0, Math.round(val) || 0));
     const [a, b] = el.dataset.g.split('.'); if (b) S[a][b] = val; else S[a] = val;
     if (a === 'grid') resizeCells(S);
-    if (a === 'obs') connect();
+    if (a === 'obs') { connect(); if (effectiveSmUrl() !== smConnUrl) connectStreamMaster(); }
+    if (a === 'streamMaster') connectStreamMaster();
     if (a === 'mic') refreshMic();
     if (a === 'match') pushMatch();
   } else if (el.dataset.k) {
@@ -694,6 +763,18 @@ async function refreshImages() {
   alert((diag.length ? `Errors (${diag.length}):\n\n` + diag.join('\n') : `No errors · ${ok} of ${total} images updated`) + `\n\nTotal time: ${secs} s`);
   return ok;
 }
+$('#btnSyncSm').onclick = async () => {
+  const url = effectiveSmUrl();
+  try {
+    const dict = await sm.syncDictionary(url);
+    S.streamMaster.dictionary = { version: String(dict.version || ''), syncedAt: Date.now(), triggers: dict.triggers };
+    persist();
+    renderSettings();
+    toast(t('toast.smSynced', { n: dict.triggers.length }));
+  } catch (err) {
+    toast(t('toast.smSyncFail', { msg: err.message }), true);
+  }
+};
 $('#btnRescan').onclick = () => act.rebuildIndex().then(async () => { renderSettings(); let n = 0; try { n = await refreshImages(); } catch (e) { alert('Image refresh error: ' + e.message); } renderGrid();
   toast(t('toast.rescan', { n: act.index.size }) + (n ? ' · ' + t('toast.images', { n }) : '')); }).catch((e) => toast(e.message, true));
 
@@ -725,10 +806,11 @@ $('#v-settings').addEventListener('change', async (e) => {
   if (e.target.id !== 'langSel') return; e.stopImmediatePropagation();
   await setLang(e.target.value); applyI18n(); refreshTexts(); renderSettings(); renderGrid();
 }, true);
-function refreshTexts() { setPlayBtn(); setMic(micMuted); setBuffer(bufferOn); }
+function refreshTexts() { setPlayBtn(); setMic(micMuted); setBuffer(bufferOn); renderSmStatus(); }
 languages().then((l) => { renderSettings.langs = l; if (location.hash === '#settings') renderSettings(); });
 applyI18n(); refreshTexts();
 connect(); // сначала соединение: ошибка отрисовки не должна его блокировать
+connectStreamMaster();
 try { renderMatch(); renderPresetName(); route(); } catch (e) { console.error(e); toast(e.message, true); }
 // версия — из файла VERSION (единственный источник)
 fetch('VERSION').then((r) => r.ok ? r.text() : '').then((v) => { $('#ver').textContent = v.trim() ? 'v' + v.trim() : ''; }).catch(() => {});
