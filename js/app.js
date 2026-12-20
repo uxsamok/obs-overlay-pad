@@ -231,10 +231,13 @@ function effectiveSmUrl() {
   return (S.streamMaster?.url || '').trim() || defaultStreamMasterUrl(S.obs?.host);
 }
 function renderSmStatus(st = sm.status) {
-  const el = $('#smConn'); if (!el) return;
   const connected = st === 'connected';
-  el.className = 'smconn ' + (st || 'disconnected');
-  el.textContent = t(connected ? 'hdr.smConnected' : 'hdr.smDisconnected');
+  // индикатор в шапке и такой же рядом с полем адреса StreamMaster в настройках
+  for (const el of [$('#smConn'), $('#smConnSettings')]) {
+    if (!el) continue;
+    el.className = 'smconn ' + (st || 'disconnected');
+    el.textContent = t(connected ? 'hdr.smConnected' : 'hdr.smDisconnected');
+  }
 }
 function connectStreamMaster() {
   const url = effectiveSmUrl();
@@ -519,7 +522,8 @@ function renderSettings() {
       <label>${t('settings.obs.port')} <input data-g="obs.port" type="number" value="${S.obs.port}"></label>
       <label>${t('settings.obs.password')} <span class="pwdw"><input data-g="obs.password" type="password" autocomplete="off" value="${esc(S.obs.password)}"><button type="button" class="pwdeye" data-pwdeye aria-label="${t('settings.obs.showPwd')}" title="${t('settings.obs.showPwd')}">👁</button></span></label></div>`) +
     box(t('settings.sm.title'), `<div class="gset">
-      <label>${t('settings.sm.url')} <input data-g="streamMaster.url" value="${esc(S.streamMaster.url)}" placeholder="${esc(defaultStreamMasterUrl(S.obs.host))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>
+      <label>${t('settings.sm.url')} <input data-g="streamMaster.url" value="${esc(S.streamMaster.url)}" placeholder="${esc(defaultStreamMasterUrl(S.obs.host))}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+      <span id="smConnSettings" class="smconn smconn-settings ${sm.status || 'disconnected'}">${t(sm.status === 'connected' ? 'hdr.smConnected' : 'hdr.smDisconnected')}</span></div>
       <p class="hint">${esc(t('settings.sm.urlHint', { url: defaultStreamMasterUrl(S.obs.host) }))}</p>
       <div class="smdict-title">${t('settings.sm.dictTitle')}${S.streamMaster.dictionary?.version ? `<span class="smdict-ver">${esc(t('settings.sm.dictVersion', { v: S.streamMaster.dictionary.version }))}</span>` : ''}</div>
       ${S.streamMaster.dictionary?.triggers?.length

@@ -113,6 +113,7 @@ dialog.backup-editor .row{margin-top:0}dialog.backup-editor [role="alert"]{margi
 .smconn{padding:6px 10px;border-radius:6px;font-weight:600;font-size:14px}
 .smconn.connected{background:#1c5f44;color:#d6ffe9}
 .smconn.connecting,.smconn.disconnected,.smconn.error{background:#3a282c;color:#ffccd2}
+.smconn-settings{align-self:end;justify-self:start;white-space:nowrap}
 .smdict-title{margin:12px 0 6px;font-size:15px;font-weight:600;color:#cfd8e6}
 .smdict-ver{font-weight:400;font-size:13px;opacity:.7;margin-left:6px}
 .smdict{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
